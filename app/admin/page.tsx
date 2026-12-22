@@ -4,11 +4,22 @@ import { adminDb } from "@/lib/supabase";
 export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
-  const db = adminDb();
-  const [{ data: licenses }, { data: activations }] = await Promise.all([
-    db.from("licenses").select("id,status,plan,expires_at"),
-    db.from("activations").select("id,revoked_at"),
-  ]);
+  let licenses: any[] | null = null;
+  let activations: any[] | null = null;
+  let dbError: string | null = null;
+  try {
+    const db = adminDb();
+    const [l, a] = await Promise.all([
+      db.from("licenses").select("id,status,plan,expires_at"),
+      db.from("activations").select("id,revoked_at"),
+    ]);
+    if (l.error) dbError = l.error.message;
+    if (a.error) dbError = a.error.message;
+    licenses = l.data;
+    activations = a.data;
+  } catch (e: any) {
+    dbError = e?.message || String(e);
+  }
 
   const all = licenses || [];
   const act = activations || [];
@@ -48,12 +59,20 @@ export default async function DashboardPage() {
         ))}
       </div>
 
+      {dbError && (
+        <div className="card mt" style={{ borderColor: "var(--danger)" }}>
+          <h2 style={{ color: "var(--danger)" }}>Erro ao acessar o banco</h2>
+          <p className="mono" style={{ fontSize: 12 }}>{dbError}</p>
+          <p className="muted">Confira se SUPABASE_URL e SUPABASE_SERVICE_ROLE_KEY estão corretas na Vercel e se as tabelas foram criadas no Supabase (schema.sql).</p>
+        </div>
+      )}
+
       <div className="card mt">
         <h2>Como funciona</h2>
         <p className="muted">
           Gere chaves em <strong>Gerar chaves</strong>, revogue/renove em <strong>Chaves</strong> e acompanhe tudo
           em <strong>Auditoria</strong>. As chaves têm o formato{" "}
-          <span className="mono">LNO-k1-payload-assinatura</span> e são verificáveis offline pela extensão.
+          <span className="mono">MANEGER-XXXXX-XXXXX-XXXXX</span> e são verificáveis offline pela extensão.
         </p>
       </div>
     </>
